@@ -77,7 +77,10 @@ export default function App() {
           <div className="brand" onClick={() => setView('calendar')} aria-label="cc — content calendar" title="Content calendar">
             <svg className="cc-logo" viewBox="0 0 44 32" aria-hidden="true">
               <path className="cc-1" d="M21.07 8.93 A10 10 0 1 0 21.07 23.07" />
-              <path className="cc-2" d="M35.07 8.93 A10 10 0 1 0 35.07 23.07" />
+              <g className="cc-2">
+                <path className="cc-gap" d="M35.07 8.93 A10 10 0 1 0 35.07 23.07" />
+                <path d="M35.07 8.93 A10 10 0 1 0 35.07 23.07" />
+              </g>
             </svg>
           </div>
           <nav className="nav">
