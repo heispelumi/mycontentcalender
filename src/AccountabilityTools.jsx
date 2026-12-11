@@ -218,6 +218,23 @@ const timeLeft = (target) => {
 export const getUrgency = (posts, goal) => {
   const today = todayKey()
 
+  // No warnings or danger until the day after your first scheduled post.
+  const firstPost = posts.filter((p) => p.status !== 'skipped').reduce((min, p) => (!min || p.date < min ? p.date : min), '')
+  if (!firstPost || today <= firstPost) {
+    const weekFrom = toKey(startOfWeek(new Date()))
+    if (!firstPost) {
+      return { level: 'calm', title: 'No posts scheduled yet.', detail: 'Add your first post to the calendar to get started.', deadline: null, label: '', weekFrom }
+    }
+    const first = new Date(...firstPost.split('-').map((n, i) => (i === 1 ? n - 1 : +n)))
+    const days = Math.round((first - new Date(...today.split('-').map((n, i) => (i === 1 ? n - 1 : +n)))) / 86400000)
+    return {
+      level: 'calm',
+      title: days === 0 ? 'Your first post goes out today.' : `Your first post is on ${formatNice(firstPost)}.`,
+      detail: 'Warnings start after your first post day. Use this time to get your posts drafted and ready.',
+      deadline: days === 0 ? null : first, label: 'until your first post', weekFrom,
+    }
+  }
+
   // Tracking: count down to the end of the week (Saturday midnight).
   const weekFrom = toKey(startOfWeek(new Date()))
   const weekTo = toKey(addDays(startOfWeek(new Date()), 6))
@@ -267,10 +284,12 @@ export function UrgencyBanner({ urgency, posts }) {
         <span>{detail}</span>
       </div>
       {weekFrom && <WeekDots posts={posts} weekFrom={weekFrom} />}
-      <div className="urgency-clock">
-        <strong>{timeLeft(deadline)}</strong>
-        <span>{label}</span>
-      </div>
+      {deadline && (
+        <div className="urgency-clock">
+          <strong>{timeLeft(deadline)}</strong>
+          <span>{label}</span>
+        </div>
+      )}
     </div>
   )
 }
