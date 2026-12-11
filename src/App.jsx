@@ -8,7 +8,7 @@ import {
 } from './AccountabilityTools.jsx'
 import {
   STATUSES, DEFAULT_PLATFORMS, todayKey, toKey, fromKey, addDays, startOfWeek,
-  formatNice, uid, isOverdue, isAtRisk, setTrackingStart, daysBetween, DEFAULT_START, postedInWeek, computeStreak, platformColor, platformInitial,
+  formatNice, uid, isOverdue, isAtRisk, setTrackingStart, postedInWeek, computeStreak, platformColor, platformInitial,
 } from './utils.js'
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -28,9 +28,9 @@ export default function App() {
   const [settings, setSettings] = useLocalStorage('cc.settings', {
     weeklyGoal: 3,
     platforms: DEFAULT_PLATFORMS,
-    startDate: DEFAULT_START,
   })
-  const startDate = settings.startDate || DEFAULT_START
+  const earliest = posts.reduce((min, p) => (p.date < min ? p.date : min), todayKey())
+  const startDate = earliest
   setTrackingStart(startDate)
   const [reviews, setReviews] = useLocalStorage('cc.reviews', [])
   const [sessions, setSessions] = useLocalStorage('cc.sessions', [])
@@ -60,10 +60,9 @@ export default function App() {
   const updatePost = (id, patch) =>
     setPosts((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)))
 
-  const planning = todayKey() < startDate
-  const reviewWeek = planning ? null : pendingReviewWeek(reviews)
-  const hasOverdue = !planning && posts.some(isOverdue)
-  const urgency = getUrgency(posts, settings.weeklyGoal, startDate)
+  const reviewWeek = pendingReviewWeek(reviews)
+  const hasOverdue = posts.some(isOverdue)
+  const urgency = getUrgency(posts, settings.weeklyGoal)
 
   const newPost = (date = todayKey()) =>
     setEditing({
@@ -86,16 +85,14 @@ export default function App() {
               </button>
             ))}
           </nav>
-          <button className="primary with-icon" onClick={() => newPost(todayKey() < startDate ? startDate : todayKey())}><Icon name="plus" size={18} />New post</button>
+          <button className="primary with-icon" onClick={() => newPost()}><Icon name="plus" size={18} />New post</button>
         </div>
       </header>
 
       <main className="main">
       <header className="hero">
         <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
-        <h1>{todayKey() < startDate
-          ? <>{greeting()}. You start posting on {fromKey(startDate).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}. Let’s plan ahead.</>
-          : <>{greeting()}. Let’s stay consistent, one post at a time.</>}</h1>
+        <h1>{greeting()}. Let’s stay consistent, one post at a time.</h1>
       </header>
 
       <UrgencyBanner urgency={urgency} posts={posts} />
@@ -103,7 +100,7 @@ export default function App() {
       <Accountability posts={posts} goal={settings.weeklyGoal} startDate={startDate} reviews={reviews} onMarkPosted={(id) => updatePost(id, { status: 'posted' })} onOpen={setEditing} />
 
       {view === 'calendar' && (
-        <CalendarView posts={posts} startDate={startDate} platforms={settings.platforms} onAdd={newPost} onOpen={setEditing} onMove={movePost} />
+        <CalendarView posts={posts} platforms={settings.platforms} onAdd={newPost} onOpen={setEditing} onMove={movePost} />
       )}
       {view === 'list' && (
         <ListView posts={posts} platforms={settings.platforms} onOpen={setEditing} onStatus={(id, status) => updatePost(id, { status })} />
@@ -160,17 +157,7 @@ export default function App() {
 
 /* ---------------- Goal ring ---------------- */
 
-function GoalRing({ posts, goal, startDate }) {
-  if (todayKey() < startDate) {
-    const days = daysBetween(todayKey(), startDate)
-    return (
-      <div className="goal-ring countdown">
-        <strong className="count">{days}</strong>
-        <span>day{days === 1 ? '' : 's'} until</span>
-        <p>you start posting</p>
-      </div>
-    )
-  }
+function GoalRing({ posts, goal }) {
   const done = postedInWeek(posts, startOfWeek(new Date()))
   const pct = goal ? Math.min(1, done / goal) : 0
   const r = 42
@@ -199,7 +186,6 @@ function GoalRing({ posts, goal, startDate }) {
 
 function Accountability({ posts, goal, startDate, reviews, onMarkPosted, onOpen }) {
   const today = todayKey()
-  const planning = today < startDate
   const weekStart = startOfWeek(new Date())
   const doneThisWeek = postedInWeek(posts, weekStart)
   const streak = computeStreak(posts, goal)
@@ -214,39 +200,16 @@ function Accountability({ posts, goal, startDate, reviews, onMarkPosted, onOpen 
   const pushedThisMonth = posts.filter((p) => p.date.startsWith(monthPrefix)).reduce((n, p) => n + (p.pushed || 0), 0)
   const lastReview = reviews[reviews.length - 1]
 
-  // Planning-mode numbers: the first 4 weeks after launch
-  const launchEnd = toKey(addDays(fromKey(startDate), 27))
-  const launchPosts = posts.filter((p) => p.date >= startDate && p.date <= launchEnd)
-  const launchTarget = goal * 4
-  const readyCount = launchPosts.filter((p) => p.status === 'ready').length
-  const draftingCount = launchPosts.filter((p) => p.status === 'drafting').length
-  const firstWeekEnd = toKey(addDays(startOfWeek(fromKey(startDate)), 6))
-  const firstWeek = posts.filter((p) => p.date >= startDate && p.date <= firstWeekEnd).length
-  const ideas = posts.filter((p) => p.status === 'idea').length
-  const planPct = launchTarget ? Math.min(100, Math.round((launchPosts.length / launchTarget) * 100)) : 0
-
   let message, tone = ''
-  if (planning) {
-    if (firstWeek < goal) message = `Plan your first week: ${firstWeek} of ${goal} posts scheduled between ${formatNice(startDate)} and ${formatNice(firstWeekEnd)}.`
-    else if (launchPosts.length < launchTarget) message = `First week is planned. Keep going: ${launchTarget - launchPosts.length} more posts to fill your first four weeks.`
-    else { message = 'Your first four weeks are fully planned. Now get them drafted and ready.'; tone = 'good' }
-  } else if (goal && doneThisWeek >= goal) { message = 'Weekly goal reached. Keep the momentum going.'; tone = 'good' }
+  if (goal && doneThisWeek >= goal) { message = 'Weekly goal reached. Keep the momentum going.'; tone = 'good' }
   else if (overdue.length) { message = `You have ${overdue.length} overdue post${overdue.length > 1 ? 's' : ''}. Post it or reschedule it.`; tone = 'warn' }
   else if (goal) message = `${goal - doneThisWeek} more to reach your goal, ${daysLeft} day${daysLeft === 1 ? '' : 's'} left this week.`
 
   return (
     <section className="accountability">
-      <h2 className="section-title">{planning ? 'Launch planning' : 'Your accountability'}</h2>
+      <h2 className="section-title">Your accountability</h2>
       <div className="acc-grid">
-        <GoalRing posts={posts} goal={goal} startDate={startDate} />
-        {planning ? (
-          <div className="stats">
-            <Stat icon="calendar" label="Planned for first 4 weeks" value={launchPosts.length} suffix={` / ${launchTarget}`} pct={planPct} />
-            <Stat icon="check" label="Ready to publish" value={readyCount} />
-            <Stat icon="edit" label="In drafting" value={draftingCount} />
-            <Stat icon="bulb" label="Ideas in backlog" value={ideas} />
-          </div>
-        ) : (
+        <GoalRing posts={posts} goal={goal} />
           <div className="stats six">
             <Stat icon="trend" label="Posted this week" value={doneThisWeek} suffix={` / ${goal}`} pct={pct} />
             <Stat icon="flame" label="Week streak" value={streak} suffix={` week${streak === 1 ? '' : 's'}`} />
@@ -255,10 +218,9 @@ function Accountability({ posts, goal, startDate, reviews, onMarkPosted, onOpen 
             <Stat icon="alert" label="At risk (due in 2 days, not ready)" value={atRisk.length} warn={atRisk.length > 0} />
             <Stat icon="arrowRight" label="Pushed back this month" value={pushedThisMonth} warn={pushedThisMonth >= 3} />
           </div>
-        )}
       </div>
-      {!planning && <WeekHistory posts={posts} goal={goal} reviews={reviews} />}
-      {lastReview?.focus && !planning && (
+      <WeekHistory posts={posts} goal={goal} reviews={reviews} />
+      {lastReview?.focus && (
         <p className="focus-reminder"><strong>Your focus this week:</strong> {lastReview.focus}</p>
       )}
       {message && <p className={`nudge ${tone}`}>{message}</p>}
@@ -295,9 +257,9 @@ function Stat({ icon, label, value, suffix, pct, danger, warn }) {
 
 /* ---------------- Calendar ---------------- */
 
-function CalendarView({ posts, platforms, startDate, onAdd, onOpen, onMove }) {
+function CalendarView({ posts, platforms, onAdd, onOpen, onMove }) {
   const [cursor, setCursor] = useState(() => {
-    const d = todayKey() < startDate ? fromKey(startDate) : new Date()
+    const d = new Date()
     return new Date(d.getFullYear(), d.getMonth(), 1)
   })
   const [dragOver, setDragOver] = useState(null)
@@ -330,9 +292,6 @@ function CalendarView({ posts, platforms, startDate, onAdd, onOpen, onMove }) {
         <div className="cal-nav">
           <button className="icon" onClick={() => shift(-1)} aria-label="Previous month">‹</button>
           <button className="ghost" onClick={() => { const d = new Date(); setCursor(new Date(d.getFullYear(), d.getMonth(), 1)) }}>Today</button>
-          {todayKey() < startDate && (
-            <button className="ghost" onClick={() => { const d = fromKey(startDate); setCursor(new Date(d.getFullYear(), d.getMonth(), 1)) }}>Start date</button>
-          )}
           <button className="icon" onClick={() => shift(1)} aria-label="Next month">›</button>
         </div>
         <span className="spacer" />
@@ -352,14 +311,14 @@ function CalendarView({ posts, platforms, startDate, onAdd, onOpen, onMove }) {
           return (
             <div
               key={key}
-              className={`day ${inMonth ? '' : 'muted'} ${key === today ? 'today' : ''} ${key === startDate ? 'launch' : ''} ${dragOver === key ? 'dragover' : ''}`}
+              className={`day ${inMonth ? '' : 'muted'} ${key === today ? 'today' : ''} ${dragOver === key ? 'dragover' : ''}`}
               onDoubleClick={() => onAdd(key)}
               onDragOver={(e) => { e.preventDefault(); setDragOver(key) }}
               onDragLeave={() => setDragOver(null)}
               onDrop={(e) => { e.preventDefault(); setDragOver(null); onMove(e.dataTransfer.getData('text/plain'), key) }}
             >
               <div className="day-top">
-                <span className="num">{d.getDate()}{key === startDate && <span className="launch-tag">Day 1</span>}</span>
+                <span className="num">{d.getDate()}</span>
                 <div className="badges">
                   {dayPlatforms.slice(0, 3).map((pl) => (
                     <PlatformBadge key={pl} name={pl} />
@@ -522,15 +481,6 @@ function SettingsView({ settings, setSettings, posts, setPosts }) {
 
   return (
     <section className="settings">
-      <div className="card">
-        <h3>Posting start date</h3>
-        <p>The day you start publishing. Before this date you’re in planning mode: nothing counts as overdue and streaks start from here.</p>
-        <input
-          type="date" value={settings.startDate || DEFAULT_START}
-          onChange={(e) => e.target.value && setSettings({ ...settings, startDate: e.target.value })}
-        />
-      </div>
-
       <div className="card">
         <h3>Weekly goal</h3>
         <p>How many posts do you commit to publishing each week?</p>

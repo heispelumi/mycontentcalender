@@ -23,10 +23,9 @@ export const startOfWeek = (date) => {
   return addDays(d, -d.getDay())
 }
 
-// Accountability only counts from the day you start posting.
-export const DEFAULT_START = '2027-01-04'
-let TRACK_START = DEFAULT_START
-export const setTrackingStart = (key) => { TRACK_START = key || DEFAULT_START }
+// Accountability counts from your earliest post (set by the app on each render).
+let TRACK_START = todayKey()
+export const setTrackingStart = (key) => { TRACK_START = key || todayKey() }
 export const getTrackingStart = () => TRACK_START
 
 export const daysBetween = (fromKeyStr, toKeyStr) =>

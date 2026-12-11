@@ -215,34 +215,8 @@ const timeLeft = (target) => {
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`
 }
 
-export const getUrgency = (posts, goal, startDate) => {
+export const getUrgency = (posts, goal) => {
   const today = todayKey()
-
-  // Before launch: count down to the start date.
-  if (today < startDate) {
-    const start = new Date(...startDate.split('-').map((n, i) => (i === 1 ? n - 1 : +n)))
-    const days = Math.ceil((start - Date.now()) / 86400000)
-    const firstWeekEnd = toKey(addDays(startOfWeek(start), 6))
-    const firstWeek = posts.filter((p) => p.date >= startDate && p.date <= firstWeekEnd)
-    const ready = firstWeek.filter((p) => p.status === 'ready' || p.status === 'posted').length
-    const planned = firstWeek.length
-    const deadline = start
-    let level = 'calm', title, detail
-    if (ready >= goal) {
-      level = 'good'; title = 'Your first week is ready to go.'
-      detail = `${ready} posts ready for launch week.`
-    } else if (days <= 3 || (days <= 7 && planned < goal)) {
-      level = 'danger'; title = `Launch is ${days <= 1 ? 'tomorrow' : `in ${days} days`} and your first week isn’t ready.`
-      detail = `${ready} of ${goal} launch-week posts are ready. ${planned < goal ? `${goal - planned} still not even planned.` : 'Finish the drafts now.'}`
-    } else if (days <= 7 || (days <= 14 && planned < goal)) {
-      level = 'warning'; title = `${days} days until launch. Get your first week ready.`
-      detail = `${planned} of ${goal} planned, ${ready} ready.`
-    } else {
-      title = `${days} days until you start posting.`
-      detail = planned < goal ? `Plan your first week: ${planned} of ${goal} scheduled.` : `First week planned. ${ready} of ${goal} ready.`
-    }
-    return { level, title, detail, deadline, label: 'until launch' }
-  }
 
   // Tracking: count down to the end of the week (Saturday midnight).
   const weekFrom = toKey(startOfWeek(new Date()))
