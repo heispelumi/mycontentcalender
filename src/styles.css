@@ -497,3 +497,11 @@ button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
   .week-dots { order: 3; width: 100%; justify-content: space-between; }
   .urgency-clock { border-left: 0; padding-left: 0; }
 }
+
+/* ================= cc logo ================= */
+.cc-logo { width: 64px; height: 46px; display: block; overflow: visible; }
+.cc-logo path { fill: none; stroke-width: 5.5; stroke-linecap: round; }
+.cc-1 { stroke: var(--ink); }
+.cc-2 { stroke: var(--pink-strong); mix-blend-mode: multiply; transform-origin: 28px 16px; transition: transform .6s cubic-bezier(.5, -0.4, .3, 1.4); }
+.brand:hover .cc-2 { transform: rotate(-360deg); }
+@media (prefers-reduced-motion: reduce) { .cc-2 { transition: none; } }
