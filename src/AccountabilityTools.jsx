@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Icon.jsx'
 import { PlatformLogo } from './PlatformLogo.jsx'
-import {
+import { POSTING_START,
   todayKey, toKey, addDays, formatNice, isOverdue, trackedWeeks, weekSummary, startOfWeek,
 } from './utils.js'
 
@@ -219,11 +219,11 @@ export const getUrgency = (posts, goal) => {
   const today = todayKey()
 
   // No warnings or danger until the day after your first scheduled post.
-  const firstPost = posts.filter((p) => p.status !== 'skipped').reduce((min, p) => (!min || p.date < min ? p.date : min), '')
+  const firstPost = posts.filter((p) => p.status !== 'skipped' && p.date >= POSTING_START).reduce((min, p) => (!min || p.date < min ? p.date : min), '')
   if (!firstPost || today <= firstPost) {
     const weekFrom = toKey(startOfWeek(new Date()))
     if (!firstPost) {
-      return { level: 'calm', title: 'No posts scheduled yet.', detail: 'Add your first post to the calendar to get started.', deadline: null, label: '', weekFrom }
+      return { level: 'calm', title: `No posts scheduled from ${formatNice(POSTING_START)} yet.`, detail: 'Add your first post to the calendar to get started.', deadline: null, label: '', weekFrom }
     }
     const first = new Date(...firstPost.split('-').map((n, i) => (i === 1 ? n - 1 : +n)))
     const days = Math.round((first - new Date(...today.split('-').map((n, i) => (i === 1 ? n - 1 : +n)))) / 86400000)

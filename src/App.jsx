@@ -8,7 +8,7 @@ import {
 } from './AccountabilityTools.jsx'
 import {
   STATUSES, DEFAULT_PLATFORMS, todayKey, toKey, fromKey, addDays, startOfWeek,
-  formatNice, uid, isOverdue, isAtRisk, setTrackingStart, postedInWeek, computeStreak, platformColor, platformInitial,
+  formatNice, uid, isOverdue, isAtRisk, setTrackingStart, POSTING_START, postedInWeek, computeStreak, platformColor, platformInitial,
 } from './utils.js'
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -29,8 +29,7 @@ export default function App() {
     weeklyGoal: 3,
     platforms: DEFAULT_PLATFORMS,
   })
-  const earliest = posts.reduce((min, p) => (p.date < min ? p.date : min), todayKey())
-  const startDate = earliest
+  const startDate = POSTING_START
   setTrackingStart(startDate)
   const [reviews, setReviews] = useLocalStorage('cc.reviews', [])
   const [sessions, setSessions] = useLocalStorage('cc.sessions', [])

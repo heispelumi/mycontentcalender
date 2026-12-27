@@ -24,8 +24,11 @@ export const startOfWeek = (date) => {
 }
 
 // Accountability counts from your earliest post (set by the app on each render).
-let TRACK_START = todayKey()
-export const setTrackingStart = (key) => { TRACK_START = key || todayKey() }
+// You start posting on this date. Nothing before it counts as overdue,
+// and goals, streaks, reviews and warnings all begin here.
+export const POSTING_START = '2027-01-11'
+let TRACK_START = POSTING_START
+export const setTrackingStart = (key) => { TRACK_START = key || POSTING_START }
 export const getTrackingStart = () => TRACK_START
 
 export const daysBetween = (fromKeyStr, toKeyStr) =>
