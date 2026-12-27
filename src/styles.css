@@ -506,3 +506,25 @@ button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
 .cc-2 { transform-origin: 28px 16px; transition: transform .6s cubic-bezier(.5, -0.4, .3, 1.4); }
 .brand:hover .cc-2 { transform: rotate(-360deg); }
 @media (prefers-reduced-motion: reduce) { .cc-2 { transition: none; } }
+
+/* ================= Post editor: platforms, script, captions ================= */
+.post-modal { max-width: 640px; }
+.date-field input { max-width: 220px; }
+.field { display: flex; flex-direction: column; gap: 8px; }
+.field-label { font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.field-label small, .field-head small { font-weight: 400; color: var(--muted); }
+.field-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.platform-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.platform-pick button { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; font-size: 13px; border-radius: 999px; }
+.platform-pick button:not(.picked) .platform-logo { filter: grayscale(1); opacity: .5; }
+.platform-pick button.picked { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); background: #fff; }
+.captions { display: flex; flex-direction: column; gap: 10px; }
+.caption-box { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 12px; background: var(--tile-muted); display: flex; flex-direction: column; gap: 8px; }
+.caption-head { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.caption-head .count { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.caption-head .count.over { color: var(--danger); font-weight: 600; }
+.caption-box textarea { background: #fff; }
+.over-msg { font-size: 12px; color: var(--danger); }
+.bullet-logos { display: inline-flex; gap: 2px; flex-shrink: 0; }
+.pill-row { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.status-pick { grid-template-columns: repeat(5, 1fr); }

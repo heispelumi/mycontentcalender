@@ -130,3 +130,14 @@ export const computeStreak = (posts, goal) => {
   }
   return streak
 }
+
+// A post can go to several platforms. Older posts only have `platform`.
+export const platformsOf = (post) =>
+  post.platforms?.length ? post.platforms : post.platform ? [post.platform] : []
+
+// Caption length limits per platform (characters).
+const CAPTION_LIMITS = {
+  instagram: 2200, tiktok: 4000, linkedin: 3000, 'x / twitter': 280, 'twitter (x)': 280, x: 280, twitter: 280,
+  youtube: 5000, facebook: 63206, threads: 500, pinterest: 500,
+}
+export const captionLimit = (name = '') => CAPTION_LIMITS[name.toLowerCase().trim()] || null

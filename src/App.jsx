@@ -8,7 +8,7 @@ import {
 } from './AccountabilityTools.jsx'
 import {
   STATUSES, DEFAULT_PLATFORMS, todayKey, toKey, fromKey, addDays, startOfWeek,
-  formatNice, uid, isOverdue, isAtRisk, setTrackingStart, POSTING_START, postedInWeek, computeStreak, platformColor, platformInitial,
+  formatNice, uid, isOverdue, isAtRisk, setTrackingStart, POSTING_START, platformsOf, captionLimit, postedInWeek, computeStreak, platformColor, platformInitial,
 } from './utils.js'
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -65,8 +65,8 @@ export default function App() {
 
   const newPost = (date = todayKey()) =>
     setEditing({
-      id: uid(), title: '', date, platform: settings.platforms[0] || '',
-      status: 'idea', caption: '', notes: '', isNew: true,
+      id: uid(), title: '', date, platform: settings.platforms[0] || '', platforms: settings.platforms[0] ? [settings.platforms[0]] : [],
+      status: 'idea', script: '', captions: {}, notes: '', isNew: true,
     })
 
   return (
@@ -236,7 +236,7 @@ function Accountability({ posts, goal, startDate, reviews, onMarkPosted, onOpen 
               <span className="todo-date">{p.date === today ? 'Today' : formatNice(p.date)}</span>
               {isAtRisk(p) && <span className="tag-risk">{p.status === 'idea' ? 'still an idea' : 'still drafting'}</span>}
               <button className="link" onClick={() => onOpen(p)}>{p.title || 'Untitled'}</button>
-              <PlatformPill name={p.platform} />
+              {platformsOf(p).map((pl) => <PlatformPill key={pl} name={pl} />)}
               <button className="small success with-icon" onClick={() => onMarkPosted(p.id)}><Icon name="check" size={15} />Posted</button>
             </div>
           ))}
@@ -283,7 +283,7 @@ function CalendarView({ posts, platforms, onAdd, onOpen, onMove }) {
 
   const monthPrefix = toKey(cursor).slice(0, 7)
   const monthPosts = posts.filter((p) => p.date.startsWith(monthPrefix))
-  const legendPlatforms = [...new Set([...platforms, ...monthPosts.map((p) => p.platform)])]
+  const legendPlatforms = [...new Set([...platforms, ...monthPosts.flatMap(platformsOf)])]
 
   const today = todayKey()
   const shift = (n) => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + n, 1))
@@ -311,7 +311,7 @@ function CalendarView({ posts, platforms, onAdd, onOpen, onMove }) {
           const key = toKey(d)
           const inMonth = d.getMonth() === cursor.getMonth()
           const list = byDate[key] || []
-          const dayPlatforms = [...new Set(list.map((p) => p.platform))]
+          const dayPlatforms = [...new Set(list.flatMap(platformsOf))]
           return (
             <div
               key={key}
@@ -337,10 +337,10 @@ function CalendarView({ posts, platforms, onAdd, onOpen, onMove }) {
                     onDragStart={(e) => e.dataTransfer.setData('text/plain', p.id)}
                     onClick={() => onOpen(p)}
                     className={`status-${p.status} ${isOverdue(p) ? 'overdue' : ''} ${isAtRisk(p) ? 'at-risk' : ''}`}
-                    style={{ '--pc': platformColor(p.platform) }}
-                    title={`${p.title} — ${p.platform} (${p.status})${isOverdue(p) ? ' — OVERDUE' : ''}${isAtRisk(p) ? ' — AT RISK' : ''}${p.pushed ? ` — pushed back ${p.pushed}x` : ''}`}
+                    style={{ '--pc': platformColor(platformsOf(p)[0]) }}
+                    title={`${p.title} — ${platformsOf(p).join(', ')} (${p.status})${isOverdue(p) ? ' — OVERDUE' : ''}${isAtRisk(p) ? ' — AT RISK' : ''}${p.pushed ? ` — pushed back ${p.pushed}x` : ''}`}
                   >
-                    <PlatformLogo name={p.platform} size={12} className="bullet-logo" />
+                    <span className="bullet-logos">{platformsOf(p).map((pl) => <PlatformLogo key={pl} name={pl} size={12} className="bullet-logo" />)}</span>
                     <span className="t">{p.title || 'Untitled'}</span>
                     {p.status === 'posted' ? <span className="mark"><Icon name="check" size={12} /></span> : isOverdue(p) ? <span className="mark">!</span> : <i className={`sdot status-${p.status}`} />}
                   </li>
@@ -357,7 +357,7 @@ function CalendarView({ posts, platforms, onAdd, onOpen, onMove }) {
           <h3>Platforms</h3>
           <div className="platform-legend">
             {legendPlatforms.map((pl) => {
-              const count = monthPosts.filter((p) => p.platform === pl).length
+              const count = monthPosts.filter((p) => platformsOf(p).includes(pl)).length
               return (
                 <div key={pl} className="plat" style={{ '--pc': platformColor(pl) }}>
                   <PlatformBadge name={pl} size={40} />
@@ -395,8 +395,8 @@ function ListView({ posts, platforms, onOpen, onStatus }) {
   const today = todayKey()
   const filtered = posts
     .filter((p) => status === 'all' || p.status === status)
-    .filter((p) => platform === 'all' || p.platform === platform)
-    .filter((p) => !q || `${p.title} ${p.caption} ${p.notes}`.toLowerCase().includes(q.toLowerCase()))
+    .filter((p) => platform === 'all' || platformsOf(p).includes(platform))
+    .filter((p) => !q || `${p.title} ${p.script || ''} ${p.caption || ''} ${Object.values(p.captions || {}).join(' ')} ${p.notes}`.toLowerCase().includes(q.toLowerCase()))
     .filter((p) => showPast || p.date >= today || isOverdue(p))
     .sort((a, b) => a.date.localeCompare(b.date))
 
@@ -427,7 +427,7 @@ function ListView({ posts, platforms, onOpen, onStatus }) {
                 {p.pushed > 0 && <span className="tag-muted">pushed {p.pushed}x</span>}
               </td>
               <td><button className="link" onClick={() => onOpen(p)}>{p.title || 'Untitled'}</button></td>
-              <td><PlatformPill name={p.platform} /></td>
+              <td><span className="pill-row">{platformsOf(p).map((pl) => <PlatformPill key={pl} name={pl} />)}</span></td>
               <td>
                 <select className={`status-select status-${p.status}`} value={p.status} onChange={(e) => onStatus(p.id, e.target.value)}>
                   {STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
@@ -527,20 +527,42 @@ function SettingsView({ settings, setSettings, posts, setPosts }) {
 /* ---------------- Modal ---------------- */
 
 function PostModal({ post, platforms, onSave, onDelete, onClose, minutesSpent, onFocus }) {
-  const [form, setForm] = useState(post)
+  // Older posts have a single `platform` and one combined `caption`: move them into the new shape.
+  const [form, setForm] = useState(() => {
+    const pls = platformsOf(post)
+    const captions = { ...(post.captions || {}) }
+    if (post.caption && pls[0] && !captions[pls[0]]) captions[pls[0]] = post.caption
+    return { ...post, platforms: pls, captions, script: post.script || '' }
+  })
+  const [copied, setCopied] = useState('')
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+
+  const togglePlatform = (pl) => {
+    const has = form.platforms.includes(pl)
+    if (has && form.platforms.length === 1) return // keep at least one
+    setForm({ ...form, platforms: has ? form.platforms.filter((x) => x !== pl) : [...form.platforms, pl] })
+  }
+  const setCaption = (pl, text) => setForm({ ...form, captions: { ...form.captions, [pl]: text } })
+  const copy = async (pl) => {
+    try { await navigator.clipboard.writeText(form.captions[pl] || ''); setCopied(pl); setTimeout(() => setCopied(''), 1500) } catch { /* no clipboard */ }
+  }
+  const copyFromFirst = (pl) => setCaption(pl, form.captions[form.platforms[0]] || '')
 
   const submit = (e) => {
     e.preventDefault()
-    const { isNew, ...clean } = form
-    onSave({ ...clean, title: clean.title.trim() || 'Untitled' })
+    const { isNew, caption, ...clean } = form
+    // Keep captions only for chosen platforms; `platform` stays as the first one for compatibility.
+    const captions = Object.fromEntries(clean.platforms.map((pl) => [pl, clean.captions[pl] || '']))
+    onSave({ ...clean, captions, platform: clean.platforms[0] || '', title: clean.title.trim() || 'Untitled' })
   }
 
-  const platformOptions = platforms.includes(form.platform) || !form.platform ? platforms : [...platforms, form.platform]
+  const allPlatforms = [...new Set([...platforms, ...form.platforms])]
+  const words = form.script.trim() ? form.script.trim().split(/\s+/).length : 0
+  const speakSecs = Math.round((words / 150) * 60) // ~150 words per minute spoken
 
   return (
     <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <form className="modal" onSubmit={submit}>
+      <form className="modal post-modal" onSubmit={submit}>
         <div className="modal-title-row">
           <h2>{post.isNew ? 'New post' : 'Edit post'}</h2>
           {onFocus && (
@@ -551,14 +573,19 @@ function PostModal({ post, platforms, onSave, onDelete, onClose, minutesSpent, o
         </div>
         {!post.isNew && <p className="time-spent">Time spent so far: <strong>{formatMinutes(minutesSpent)}</strong></p>}
         <label>Title<input autoFocus value={form.title} onChange={set('title')} placeholder="e.g. 5 tips for…" /></label>
-        <div className="row">
-          <label>Date<input type="date" required value={form.date} onChange={set('date')} /></label>
-          <label>Platform
-            <select value={form.platform} onChange={set('platform')}>
-              {platformOptions.map((p) => <option key={p}>{p}</option>)}
-            </select>
-          </label>
+        <label className="date-field">Date<input type="date" required value={form.date} onChange={set('date')} /></label>
+
+        <div className="field">
+          <span className="field-label">Platforms <small>(pick one or more)</small></span>
+          <div className="platform-pick">
+            {allPlatforms.map((pl) => (
+              <button type="button" key={pl} className={form.platforms.includes(pl) ? 'picked' : ''} onClick={() => togglePlatform(pl)}>
+                <PlatformLogo name={pl} size={15} />{pl}
+              </button>
+            ))}
+          </div>
         </div>
+
         <label>Status
           <div className="status-pick">
             {STATUSES.map((s) => (
@@ -568,7 +595,40 @@ function PostModal({ post, platforms, onSave, onDelete, onClose, minutesSpent, o
             ))}
           </div>
         </label>
-        <label>Caption / script<textarea rows="4" value={form.caption} onChange={set('caption')} /></label>
+
+        <label>
+          <span className="field-head">Script
+            <small>{words} word{words === 1 ? '' : 's'}{words > 0 && ` · about ${speakSecs < 60 ? `${speakSecs}s` : `${Math.floor(speakSecs / 60)}m ${speakSecs % 60}s`} spoken`}</small>
+          </span>
+          <textarea rows="7" value={form.script} onChange={set('script')} placeholder="What you’ll say or show: hook, main points, call to action…" />
+        </label>
+
+        <div className="field">
+          <span className="field-label">Captions</span>
+          <div className="captions">
+            {form.platforms.map((pl, i) => {
+              const text = form.captions[pl] || ''
+              const limit = captionLimit(pl)
+              const over = limit && text.length > limit
+              return (
+                <div key={pl} className="caption-box">
+                  <div className="caption-head">
+                    <PlatformLogo name={pl} size={16} />
+                    <strong>{pl}</strong>
+                    <span className={`count ${over ? 'over' : ''}`}>{text.length}{limit ? ` / ${limit}` : ''}</span>
+                    {i > 0 && !text && form.captions[form.platforms[0]] && (
+                      <button type="button" className="ghost small" onClick={() => copyFromFirst(pl)}>Copy from {form.platforms[0]}</button>
+                    )}
+                    <button type="button" className="ghost small" disabled={!text} onClick={() => copy(pl)}>{copied === pl ? 'Copied' : 'Copy'}</button>
+                  </div>
+                  <textarea rows="3" value={text} onChange={(e) => setCaption(pl, e.target.value)} placeholder={`Caption for ${pl}…`} />
+                  {over && <span className="over-msg">{text.length - limit} characters over the {pl} limit</span>}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+
         <label>Notes<textarea rows="2" value={form.notes} onChange={set('notes')} placeholder="Hashtags, links, assets needed…" /></label>
         <div className="modal-actions">
           {!post.isNew && (

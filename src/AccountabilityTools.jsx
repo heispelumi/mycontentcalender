@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Icon.jsx'
 import { PlatformLogo } from './PlatformLogo.jsx'
-import { POSTING_START,
+import { POSTING_START, platformsOf,
   todayKey, toKey, addDays, formatNice, isOverdue, trackedWeeks, weekSummary, startOfWeek,
 } from './utils.js'
 
@@ -97,7 +97,7 @@ export function ResolveOverdueModal({ posts, onResolve }) {
           return (
             <div key={p.id} className="resolve-item">
               <div className="resolve-head">
-                <PlatformLogo name={p.platform} size={16} />
+                {platformsOf(p).map((pl) => <PlatformLogo key={pl} name={pl} size={16} />)}
                 <strong>{p.title || 'Untitled'}</strong>
                 <span className="resolve-date">was due {formatNice(p.date)}</span>
               </div>

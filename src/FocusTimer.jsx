@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from './Icon.jsx'
 import { PlatformLogo } from './PlatformLogo.jsx'
-import { todayKey, toKey, startOfWeek, formatNice, uid } from './utils.js'
+import { todayKey, toKey, startOfWeek, formatNice, uid, platformsOf } from './utils.js'
 
 const PRESETS = [25, 45, 60]
 
@@ -143,11 +143,11 @@ export default function FocusTimer({ timer, setTimer, posts, sessions, onLog }) 
             <select value={timer.postId} disabled={running} onChange={(e) => setTimer({ ...timer, postId: e.target.value })}>
               <option value="">General content work</option>
               {post && !workable.includes(post) && <option value={post.id}>{post.title}</option>}
-              {workable.map((p) => <option key={p.id} value={p.id}>{formatNice(p.date)} · {p.title || 'Untitled'} ({p.platform})</option>)}
+              {workable.map((p) => <option key={p.id} value={p.id}>{formatNice(p.date)} · {p.title || 'Untitled'} ({platformsOf(p).join(', ')})</option>)}
             </select>
           </label>
           {post && (
-            <p className="timer-post-info"><PlatformLogo name={post.platform} size={13} /> {formatMinutes(postMinutes)} spent on this post so far</p>
+            <p className="timer-post-info">{platformsOf(post).map((pl) => <PlatformLogo key={pl} name={pl} size={13} />)} {formatMinutes(postMinutes)} spent on this post so far</p>
           )}
 
           <div className="timer-actions">
